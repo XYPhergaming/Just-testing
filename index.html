@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Xero Cute Studio — Free Browser Photo, Print & PDF Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: {
+        fontFamily: { sans: ['"Inter"','"Hind Siliguri"','"Noto Sans Devanagari"','sans-serif'] },
+        colors: { brand: { 50:'#eef2ff',100:'#e0e7ff',500:'#6366f1',600:'#4f46e5',700:'#4338ca',900:'#312e81' } }
+      }}
+    };
+  </script>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <link rel="stylesheet" href="api/assets/CSS/style.css" />
+</head>
+<body class="text-slate-800 antialiased">
+  <div id="app-root"></div>
+
+  <!-- Load order matters: html → languages → main script -->
+  <script src="api/assets/JS/design/html.js"></script>
+  <script src="api/assets/JS/language/bengali.js"></script>
+  <script src="api/assets/JS/language/hindi.js"></script>
+  <script src="api/assets/JS/script.js"></script>
+</body>
+</html>
