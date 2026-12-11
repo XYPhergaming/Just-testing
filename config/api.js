@@ -1,13 +1,13 @@
 'use strict';
 
 const { db } = require('./firebase');
+const { ref, get, runTransaction } = require('firebase/database');
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_STRING = 500;
 const MAX_HTML = 500000;
 const KNOWN_CATEGORIES = ['All Tools','Finance Tools','PDF Tools','Image Tools','Converters','Generators','Utilities'];
 
-// Utility functions (Moved here to keep the file structure exact)
 function isValidId(id) { return typeof id === 'string' && SAFE_ID.test(id); }
 function sanitizeString(s, max) { return typeof s !== 'string' ? '' : s.slice(0, max || MAX_STRING); }
 function sanitizeHtml(html) { return typeof html !== 'string' ? '' : html.slice(0, MAX_HTML); }
@@ -20,7 +20,7 @@ function ensureDb() {
 
 async function fetchAllToolsRaw() {
     ensureDb();
-    const snap = await db.ref('tools').once('value');
+    const snap = await get(ref(db, 'tools'));
     const data = snap.val() || {};
     return Object.entries(data)
         .filter(([id]) => isValidId(id))
@@ -73,7 +73,7 @@ async function getToolsData({ category, search }) {
 async function getToolById(id) {
     ensureDb();
     if (!isValidId(id)) return null;
-    const snap = await db.ref('tools/' + id).once('value');
+    const snap = await get(ref(db, 'tools/' + id));
     const v = snap.val();
     if (!v) return null;
     if (bool(v.isComingSoon)) return null;
@@ -88,7 +88,10 @@ async function incrementView(id) {
     ensureDb();
     if (!isValidId(id)) return false;
     try {
-        await db.ref('tools/' + id + '/views').transaction(v => toNumber(v, 0) + 1);
+        const viewsRef = ref(db, 'tools/' + id + '/views');
+        await runTransaction(viewsRef, (currentValue) => {
+            return toNumber(currentValue, 0) + 1;
+        });
         return true;
     } catch (e) { return false; }
 }
