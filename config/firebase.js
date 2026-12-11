@@ -1,37 +1,31 @@
 'use strict';
 
-const admin = require('firebase-admin');
+const { initializeApp } = require('firebase/app');
+const { getDatabase } = require('firebase/database');
 
-const firebaseClientConfig = {
+const firebaseConfig = {
     apiKey: process.env.FIREBASE_API_KEY,
     authDomain: process.env.FIREBASE_AUTH_DOMAIN,
     projectId: process.env.FIREBASE_PROJECT_ID,
     storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
     messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
-    appId: process.env.FIREBASE_APP_ID
+    appId: process.env.FIREBASE_APP_ID,
+    databaseURL: process.env.FIREBASE_DATABASE_URL
 };
 
+let app = null;
 let db = null;
 
 try {
-    if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
-        if (!admin.apps.length) {
-            admin.initializeApp({
-                credential: admin.credential.cert({
-                    projectId: process.env.FIREBASE_PROJECT_ID,
-                    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-                    privateKey: String(process.env.FIREBASE_PRIVATE_KEY).replace(/\\n/g, '\n')
-                }),
-                databaseURL: process.env.FIREBASE_DATABASE_URL
-            });
-        }
-        db = admin.database();
+    if (firebaseConfig.apiKey && firebaseConfig.databaseURL) {
+        app = initializeApp(firebaseConfig);
+        db = getDatabase(app);
     } else {
-        console.warn('[api] Firebase Admin credentials missing in env; API will return 500.');
+        console.warn('[api] Firebase config missing in env.');
     }
 } catch (e) {
-    console.error('[api] Firebase Admin init failed:', e.message);
+    console.error('[api] Firebase init failed:', e.message);
     db = null;
 }
 
-module.exports = { admin, db, firebaseClientConfig };
+module.exports = { app, db };
