@@ -1,7 +1,6 @@
 export const getHTML = () => `
 <div id="toast-container" role="status" aria-live="polite"></div>
 
-<!-- TOOL MODAL -->
 <div id="tool-modal" role="dialog" aria-modal="true" aria-labelledby="modal-tool-title">
     <div class="modal-header">
         <div class="flex items-center gap-2 overflow-hidden flex-1">
@@ -14,7 +13,6 @@ export const getHTML = () => `
     <iframe id="tool-iframe" title="Tool content" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-pointer-lock" referrerpolicy="no-referrer"></iframe>
 </div>
 
-<!-- MAIN CONTENT -->
 <div id="mainContent" class="flex-grow flex flex-col">
     <header class="pt-12 pb-12 px-4 animate-enter">
         <canvas id="shader-canvas"></canvas>
