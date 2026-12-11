@@ -2,7 +2,8 @@ import { getHTML } from './design/html.js';
 import { state, SAFE_ID } from './design/model.js';
 import { initUI, renderTools, openToolUI, closeToolUI, showToast } from './design/ui_ux.js';
 
-const BACKEND_API = "/api";
+// Priority: window env (injected from server) > process env (build-time) > default
+const BACKEND_API = window.ENV_BACKEND_API || "/api";
 
 async function apiFetch(path, opts = {}) {
     const res = await fetch(BACKEND_API + path, {
@@ -17,7 +18,6 @@ async function apiFetch(path, opts = {}) {
     return payload;
 }
 
-// Supports both ?tool=id and /id paths
 const getIdFromUrl = () => {
     const urlParams = new URLSearchParams(window.location.search);
     let id = urlParams.get('tool');
