@@ -2,7 +2,6 @@
 
 const admin = require('firebase-admin');
 
-// আপনার চাওয়া Client SDK কনফিগ (ভবিষ্যতে Client-side বা REST API-তে কাজে লাগতে পারে)
 const firebaseClientConfig = {
     apiKey: process.env.FIREBASE_API_KEY,
     authDomain: process.env.FIREBASE_AUTH_DOMAIN,
@@ -15,7 +14,6 @@ const firebaseClientConfig = {
 let db = null;
 
 try {
-    // Admin SDK initialization (সার্ভার থেকে ডাটাবেস অ্যাক্সেস করতে এটি বাধ্যতামূলক)
     if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
         if (!admin.apps.length) {
             admin.initializeApp({
