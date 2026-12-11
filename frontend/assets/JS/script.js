@@ -2,11 +2,10 @@ import { getHTML } from './design/html.js';
 import { state, SAFE_ID } from './design/model.js';
 import { initUI, renderTools, openToolUI, closeToolUI, showToast } from './design/ui_ux.js';
 
-// API BASE (Vercel Environment থেকে নেওয়া যাবে, ফাঁকা থাকলে ডিফল্ট /api)
-const API_BASE = window.ENV_API_BASE || '/api';
+const BACKEND_API = "/api";
 
 async function apiFetch(path, opts = {}) {
-    const res = await fetch(API_BASE + path, {
+    const res = await fetch(BACKEND_API + path, {
         ...opts,
         headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) }
     });
@@ -18,21 +17,20 @@ async function apiFetch(path, opts = {}) {
     return payload;
 }
 
-// URL থেকে ID রিড করা (সরাসরি /github-manage অথবা ?tool=github-manage)
+// Supports both ?tool=id and /id paths
 const getIdFromUrl = () => {
     const urlParams = new URLSearchParams(window.location.search);
     let id = urlParams.get('tool');
-    
+
     if (!id) {
         const pathname = window.location.pathname.replace(/^\/|\/$/g, '');
-        if (pathname && pathname !== 'index.html' && !pathname.startsWith('frontend/')) {
+        if (pathname && pathname !== 'index.html' && !pathname.startsWith('frontend/') && pathname !== 'api') {
             id = pathname;
         }
     }
     return (id && SAFE_ID.test(id)) ? id : null;
 };
 
-// ডাটা লোড করা
 const loadAndRender = async () => {
     const seq = ++state.loadSeq;
     renderTools.skeleton();
@@ -56,7 +54,6 @@ const loadAndRender = async () => {
         renderTools.grid(sections.all || [], 'all-tools');
         renderTools.grid(sections.comingSoon || [], 'coming-soon-tools');
 
-        // URL থেকে ওপেন করা
         const urlId = getIdFromUrl();
         if (urlId) {
             const tool = state.toolsAll.find(x => x.id === urlId && !x.isComingSoon);
@@ -71,10 +68,9 @@ const loadAndRender = async () => {
     }
 };
 
-// অ্যাপ ইনিশিয়ালাইজ
 function boot() {
     document.getElementById('app').innerHTML = getHTML();
-    
+
     initUI({
         onSearch: () => {
             clearTimeout(state.searchTimer);
