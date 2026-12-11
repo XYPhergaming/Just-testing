@@ -1,6 +1,7 @@
 'use strict';
 
 const { initializeApp } = require('firebase/app');
+const { getFirestore } = require('firebase/firestore');
 const { getDatabase } = require('firebase/database');
 
 const firebaseConfig = {
@@ -14,18 +15,21 @@ const firebaseConfig = {
 };
 
 let app = null;
-let db = null;
+let db = null;        // Realtime Database
+let firestore = null; // Firestore
 
 try {
-    if (firebaseConfig.apiKey && firebaseConfig.databaseURL) {
+    if (firebaseConfig.apiKey && firebaseConfig.projectId) {
         app = initializeApp(firebaseConfig);
         db = getDatabase(app);
+        firestore = getFirestore(app);
     } else {
         console.warn('[api] Firebase config missing in env.');
     }
 } catch (e) {
     console.error('[api] Firebase init failed:', e.message);
     db = null;
+    firestore = null;
 }
 
-module.exports = { app, db };
+module.exports = { app, db, firestore };
