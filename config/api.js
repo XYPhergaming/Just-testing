@@ -1,10 +1,18 @@
 'use strict';
 
 const { db } = require('./firebase');
-const { isValidId, sanitizeString, sanitizeHtml, toNumber, bool } = require('../api/backend/utils'); 
-// নোট: utils ফাইলটি api/backend ফোল্ডারে সরিয়ে নিবেন অথবা এখানে রাখতে পারেন
 
+const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const MAX_STRING = 500;
+const MAX_HTML = 500000;
 const KNOWN_CATEGORIES = ['All Tools','Finance Tools','PDF Tools','Image Tools','Converters','Generators','Utilities'];
+
+// Utility functions (Moved here to keep the file structure exact)
+function isValidId(id) { return typeof id === 'string' && SAFE_ID.test(id); }
+function sanitizeString(s, max) { return typeof s !== 'string' ? '' : s.slice(0, max || MAX_STRING); }
+function sanitizeHtml(html) { return typeof html !== 'string' ? '' : html.slice(0, MAX_HTML); }
+function toNumber(v, fallback) { const n = Number(v); return Number.isFinite(n) ? n : (fallback || 0); }
+function bool(v) { return v === true || v === 'true' || v === 1; }
 
 function ensureDb() {
     if (!db) throw new Error('Database not configured');
