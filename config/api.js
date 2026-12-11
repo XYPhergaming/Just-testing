@@ -1,0 +1,90 @@
+'use strict';
+
+const { db } = require('./firebase');
+const { isValidId, sanitizeString, sanitizeHtml, toNumber, bool } = require('../api/backend/utils'); 
+// নোট: utils ফাইলটি api/backend ফোল্ডারে সরিয়ে নিবেন অথবা এখানে রাখতে পারেন
+
+const KNOWN_CATEGORIES = ['All Tools','Finance Tools','PDF Tools','Image Tools','Converters','Generators','Utilities'];
+
+function ensureDb() {
+    if (!db) throw new Error('Database not configured');
+}
+
+async function fetchAllToolsRaw() {
+    ensureDb();
+    const snap = await db.ref('tools').once('value');
+    const data = snap.val() || {};
+    return Object.entries(data)
+        .filter(([id]) => isValidId(id))
+        .map(([id, v]) => ({
+            id,
+            title: sanitizeString(v && v.title) || 'Untitled',
+            category: sanitizeString(v && v.category) || 'Uncategorized',
+            isNew: bool(v && v.isNew),
+            isPopular: bool(v && v.isPopular),
+            isComingSoon: bool(v && v.isComingSoon),
+            views: toNumber(v && v.views, 0)
+        }));
+}
+
+function rankPopular(tools) {
+    const manual = tools.filter(t => t.isPopular && !t.isComingSoon);
+    const organic = tools.filter(t => !t.isPopular && !t.isComingSoon).sort((a, b) => b.views - a.views);
+    return [...manual, ...organic].slice(0, 10);
+}
+
+function applyFilters(tools, { category, search }) {
+    const term = String(search || '').trim().toLowerCase();
+    const cat = String(category || '').trim();
+    return tools.filter(t => {
+        if (cat && cat !== 'All Tools' && t.category !== cat) return false;
+        if (term && !(t.title || '').toLowerCase().includes(term)) return false;
+        return true;
+    });
+}
+
+async function getToolsData({ category, search }) {
+    const all = await fetchAllToolsRaw();
+    const filtered = applyFilters(all, { category, search });
+
+    return {
+        tools: all.map(t => ({
+            id: t.id, title: t.title, category: t.category,
+            isNew: t.isNew, isPopular: t.isPopular, isComingSoon: t.isComingSoon, views: t.views
+        })),
+        sections: {
+            new: filtered.filter(t => t.isNew && !t.isComingSoon),
+            popular: rankPopular(filtered),
+            all: filtered.filter(t => !t.isComingSoon),
+            comingSoon: filtered.filter(t => t.isComingSoon)
+        },
+        categories: [...new Set([...KNOWN_CATEGORIES, ...all.map(t => t.category)])]
+    };
+}
+
+async function getToolById(id) {
+    ensureDb();
+    if (!isValidId(id)) return null;
+    const snap = await db.ref('tools/' + id).once('value');
+    const v = snap.val();
+    if (!v) return null;
+    if (bool(v.isComingSoon)) return null;
+    return {
+        id, title: sanitizeString(v.title) || 'Tool',
+        category: sanitizeString(v.category) || 'Uncategorized',
+        htmlContent: sanitizeHtml(v.htmlContent)
+    };
+}
+
+async function incrementView(id) {
+    ensureDb();
+    if (!isValidId(id)) return false;
+    try {
+        await db.ref('tools/' + id + '/views').transaction(v => toNumber(v, 0) + 1);
+        return true;
+    } catch (e) { return false; }
+}
+
+function getCategories() { return KNOWN_CATEGORIES.slice(); }
+
+module.exports = { getToolsData, getToolById, incrementView, getCategories };
