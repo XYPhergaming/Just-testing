@@ -1,4 +1,5 @@
 'use strict';
+
 const express = require('express');
 const router = express.Router();
 const { getToolsData, getToolById, incrementView, getCategories } = require('../../config/api');
