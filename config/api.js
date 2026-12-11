@@ -1,7 +1,8 @@
 'use strict';
 
-const { db } = require('./firebase');
-const { ref, get, runTransaction } = require('firebase/database');
+const { db, firestore } = require('./firebase');
+const { collection, getDocs, doc, getDoc, updateDoc, increment } = require('firebase/firestore');
+const { ref, get } = require('firebase/database');
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_STRING = 500;
@@ -14,25 +15,46 @@ function sanitizeHtml(html) { return typeof html !== 'string' ? '' : html.slice(
 function toNumber(v, fallback) { const n = Number(v); return Number.isFinite(n) ? n : (fallback || 0); }
 function bool(v) { return v === true || v === 'true' || v === 1; }
 
-function ensureDb() {
-    if (!db) throw new Error('Database not configured');
-}
-
 async function fetchAllToolsRaw() {
-    ensureDb();
-    const snap = await get(ref(db, 'tools'));
-    const data = snap.val() || {};
-    return Object.entries(data)
-        .filter(([id]) => isValidId(id))
-        .map(([id, v]) => ({
-            id,
+    if (!firestore) throw new Error('Firestore not configured');
+    
+    // 1. Fetch Tools from Firestore
+    const toolsSnap = await getDocs(collection(firestore, 'tools'));
+    const toolsList = toolsSnap.docs.map(d => {
+        const v = d.data();
+        return {
+            id: d.id,
             title: sanitizeString(v && v.title) || 'Untitled',
             category: sanitizeString(v && v.category) || 'Uncategorized',
             isNew: bool(v && v.isNew),
-            isPopular: bool(v && v.isPopular),
-            isComingSoon: bool(v && v.isComingSoon),
+            isComingSoon: false,
             views: toNumber(v && v.views, 0)
-        }));
+        };
+    }).filter(t => isValidId(t.id));
+
+    // 2. Fetch Coming Soon from Realtime Database
+    let comingSoonList = [];
+    if (db) {
+        try {
+            const soonSnap = await get(ref(db, 'comingSoon'));
+            const soonData = soonSnap.val() || {};
+            comingSoonList = Object.entries(soonData)
+                .filter(([id]) => isValidId(id))
+                .map(([id, v]) => ({
+                    id,
+                    title: sanitizeString(v && v.title) || 'Untitled',
+                    category: sanitizeString(v && v.category) || 'Uncategorized',
+                    isNew: false,
+                    isPopular: false,
+                    isComingSoon: true,
+                    views: 0
+                }));
+        } catch (err) {
+            console.warn('Failed to load comingSoon from RTDB', err);
+        }
+    }
+
+    return [...toolsList, ...comingSoonList];
 }
 
 function rankPopular(tools) {
@@ -71,27 +93,31 @@ async function getToolsData({ category, search }) {
 }
 
 async function getToolById(id) {
-    ensureDb();
+    if (!firestore) throw new Error('Firestore not configured');
     if (!isValidId(id)) return null;
-    const snap = await get(ref(db, 'tools/' + id));
-    const v = snap.val();
-    if (!v) return null;
-    if (bool(v.isComingSoon)) return null;
+    
+    // Tools are stored in Firestore
+    const docRef = doc(firestore, 'tools', id);
+    const docSnap = await getDoc(docRef);
+    
+    if (!docSnap.exists()) return null;
+    const v = docSnap.data();
+    
     return {
-        id, title: sanitizeString(v.title) || 'Tool',
+        id, 
+        title: sanitizeString(v.title) || 'Tool',
         category: sanitizeString(v.category) || 'Uncategorized',
+        url: v.url || '',
         htmlContent: sanitizeHtml(v.htmlContent)
     };
 }
 
 async function incrementView(id) {
-    ensureDb();
+    if (!firestore) return false;
     if (!isValidId(id)) return false;
     try {
-        const viewsRef = ref(db, 'tools/' + id + '/views');
-        await runTransaction(viewsRef, (currentValue) => {
-            return toNumber(currentValue, 0) + 1;
-        });
+        const docRef = doc(firestore, 'tools', id);
+        await updateDoc(docRef, { views: increment(1) });
         return true;
     } catch (e) { return false; }
 }
