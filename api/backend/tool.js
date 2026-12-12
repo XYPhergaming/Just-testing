@@ -1,5 +1,4 @@
 'use strict';
-
 const express = require('express');
 const router = express.Router();
 const { getToolsData, getToolById, incrementView, getCategories } = require('../../config/api');
@@ -10,6 +9,7 @@ router.get('/tools', async (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         res.json({ success: true, data });
     } catch (e) {
+        console.error(e);
         res.status(500).json({ success: false, error: 'Failed to load tools' });
     }
 });
@@ -38,5 +38,4 @@ router.post('/tools/:id/view', async (req, res) => {
 router.get('/categories', (req, res) => {
     res.json({ success: true, data: getCategories() });
 });
-
 module.exports = router;
