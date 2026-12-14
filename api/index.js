@@ -1,3 +1,3 @@
 'use strict';
-const app = require('./backend/server');
+const app = require('./logic/script');
 module.exports = app;
