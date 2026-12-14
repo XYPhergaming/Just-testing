@@ -1,3 +1,3 @@
 'use strict';
-const app = require('./logic/script');
+const app = require('./_logic/script');
 module.exports = app;
