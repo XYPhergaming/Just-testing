@@ -18,7 +18,7 @@ router.get('/tools/:id', async (req, res) => {
     try {
         const tool = await getToolById(req.params.id);
         if (!tool) return res.status(404).json({ success: false, error: 'Not found' });
-        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.setHeader('Cache-Control', 'no-store');
         res.json({ success: true, data: tool });
     } catch (e) {
         res.status(500).json({ success: false, error: 'Failed to load tool' });
@@ -36,6 +36,8 @@ router.post('/tools/:id/view', async (req, res) => {
 });
 
 router.get('/categories', (req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=3600');
     res.json({ success: true, data: getCategories() });
 });
+
 module.exports = router;
