@@ -1,7 +1,7 @@
 'use strict';
 const express = require('express');
 const router = express.Router();
-const { getToolsData, getToolById, incrementView, getCategories } = require('../config/config');
+const { getToolsData, getToolById, incrementView, getCategories } = require('../_config/config');
 
 router.get('/tools', async (req, res) => {
     try {
