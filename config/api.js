@@ -7,19 +7,36 @@ const { ref, get } = require('firebase/database');
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_STRING = 500;
 const MAX_HTML = 500000;
-const KNOWN_CATEGORIES = ['All Tools','Finance Tools','PDF Tools','Image Tools','Converters','Generators','Utilities'];
+const KNOWN_CATEGORIES = ['All Tools', 'Finance Tools', 'PDF Tools', 'Image Tools', 'Converters', 'Generators', 'Utilities'];
+
+let toolsCache = null;
+let toolsCacheAt = 0;
+let inflightToolsPromise = null;
 
 function isValidId(id) { return typeof id === 'string' && SAFE_ID.test(id); }
 function sanitizeString(s, max) { return typeof s !== 'string' ? '' : s.slice(0, max || MAX_STRING); }
 function sanitizeHtml(html) { return typeof html !== 'string' ? '' : html.slice(0, MAX_HTML); }
+function sanitizeUrl(url) {
+    if (typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    return /^https?:\/\//i.test(trimmed) ? trimmed.slice(0, 2000) : '';
+}
 function toNumber(v, fallback) { const n = Number(v); return Number.isFinite(n) ? n : (fallback || 0); }
 function bool(v) { return v === true || v === 'true' || v === 1; }
 
-async function fetchAllToolsRaw() {
+async function loadToolsFromSources() {
     if (!firestore) throw new Error('Firestore not configured');
-    
-    // 1. Fetch Tools from Firestore
-    const toolsSnap = await getDocs(collection(firestore, 'tools'));
+
+    const toolsPromise = getDocs(collection(firestore, 'tools'));
+    const soonPromise = db
+        ? get(ref(db, 'comingSoon')).catch(err => {
+            console.warn('Failed to load comingSoon from RTDB', err);
+            return null;
+        })
+        : Promise.resolve(null);
+
+    const [toolsSnap, soonSnap] = await Promise.all([toolsPromise, soonPromise]);
+
     const toolsList = toolsSnap.docs.map(d => {
         const v = d.data();
         return {
@@ -27,34 +44,56 @@ async function fetchAllToolsRaw() {
             title: sanitizeString(v && v.title) || 'Untitled',
             category: sanitizeString(v && v.category) || 'Uncategorized',
             isNew: bool(v && v.isNew),
+            isPopular: bool(v && v.isPopular),
             isComingSoon: false,
             views: toNumber(v && v.views, 0)
         };
     }).filter(t => isValidId(t.id));
 
-    // 2. Fetch Coming Soon from Realtime Database
     let comingSoonList = [];
-    if (db) {
-        try {
-            const soonSnap = await get(ref(db, 'comingSoon'));
-            const soonData = soonSnap.val() || {};
-            comingSoonList = Object.entries(soonData)
-                .filter(([id]) => isValidId(id))
-                .map(([id, v]) => ({
-                    id,
-                    title: sanitizeString(v && v.title) || 'Untitled',
-                    category: sanitizeString(v && v.category) || 'Uncategorized',
-                    isNew: false,
-                    isPopular: false,
-                    isComingSoon: true,
-                    views: 0
-                }));
-        } catch (err) {
-            console.warn('Failed to load comingSoon from RTDB', err);
-        }
+    if (soonSnap) {
+        const soonData = soonSnap.val() || {};
+        comingSoonList = Object.entries(soonData)
+            .filter(([id]) => isValidId(id))
+            .map(([id, v]) => ({
+                id,
+                title: sanitizeString(v && v.title) || 'Untitled',
+                category: sanitizeString(v && v.category) || 'Uncategorized',
+                isNew: false,
+                isPopular: false,
+                isComingSoon: true,
+                views: 0
+            }));
     }
 
     return [...toolsList, ...comingSoonList];
+}
+
+async function fetchAllToolsRaw() {
+    const cacheTtlMs = Math.max(0, Number(process.env.TOOLS_CACHE_MS) || 0);
+    if (cacheTtlMs > 0 && toolsCache && (Date.now() - toolsCacheAt < cacheTtlMs)) {
+        return toolsCache;
+    }
+
+    if (inflightToolsPromise) {
+        return inflightToolsPromise;
+    }
+
+    inflightToolsPromise = loadToolsFromSources()
+        .then(data => {
+            if (cacheTtlMs > 0) {
+                toolsCache = data;
+                toolsCacheAt = Date.now();
+            }
+            inflightToolsPromise = null;
+            return data;
+        })
+        .catch(err => {
+            inflightToolsPromise = null;
+            throw err;
+        });
+
+    return inflightToolsPromise;
 }
 
 function rankPopular(tools) {
@@ -79,8 +118,13 @@ async function getToolsData({ category, search }) {
 
     return {
         tools: all.map(t => ({
-            id: t.id, title: t.title, category: t.category,
-            isNew: t.isNew, isPopular: t.isPopular, isComingSoon: t.isComingSoon, views: t.views
+            id: t.id,
+            title: t.title,
+            category: t.category,
+            isNew: t.isNew,
+            isPopular: t.isPopular,
+            isComingSoon: t.isComingSoon,
+            views: t.views
         })),
         sections: {
             new: filtered.filter(t => t.isNew && !t.isComingSoon),
@@ -95,19 +139,18 @@ async function getToolsData({ category, search }) {
 async function getToolById(id) {
     if (!firestore) throw new Error('Firestore not configured');
     if (!isValidId(id)) return null;
-    
-    // Tools are stored in Firestore
+
     const docRef = doc(firestore, 'tools', id);
     const docSnap = await getDoc(docRef);
-    
+
     if (!docSnap.exists()) return null;
     const v = docSnap.data();
-    
+
     return {
-        id, 
+        id,
         title: sanitizeString(v.title) || 'Tool',
         category: sanitizeString(v.category) || 'Uncategorized',
-        url: v.url || '',
+        url: sanitizeUrl(v.url),
         htmlContent: sanitizeHtml(v.htmlContent)
     };
 }
